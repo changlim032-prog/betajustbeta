@@ -1,4 +1,4 @@
-import {data,el,s,fmt,sgn,lap,dateKo,dash,tabs,select,kpis,header,barList} from "../core.js";
+import {data,el,s,fmt,sgn,lap,dateKo,dash,tabs,select,kpis,header,barList,sortable} from "../core.js";
 import {go} from "../app.js";
 
 const SEASONS=[2018,2019,2020,2021,2022,2023,2024,2025,2026];
@@ -28,7 +28,7 @@ export default async function(q){
     select(list.map(r=>[r.circuit,`${r.name_ko}`]),cur.circuit,c=>nav({c}),"서킷 선택")));
 
   root.append(kpis([
-    {l:"예선 폴 타임",v:cur.pole_txt||dash(),c:cur.prev_pole?`전년 대비 ${sgn(cur.pole-cur.prev_pole,3)}초`:"전년 기록 없음"},
+    {l:"예선 폴 타임",v:cur.pole_txt||dash(),c:(cur.prev_pole?`전년 대비 ${sgn(cur.pole-cur.prev_pole,3)}초`:"전년 기록 없음")+(cur.pred_txt&&cur.pred_err!=null?` · 모델 예상 ${cur.pred_txt}(실제가 ${sgn(cur.pred_err,3)}초)`:"")},
     {l:"최고 속도",v:fmt(cur.top_speed),u:"km/h",c:"예선 중 팀별 최고값 중 최대"},
     {l:"풀 스로틀",v:cur.full_throttle!=null?fmt(cur.full_throttle,1):dash(),u:"%",c:"한 바퀴 중 가속 페달 100% 구간"},
     {l:"최대 제동 G",v:cur.max_brake_g!=null?fmt(cur.max_brake_g,1):dash(),u:"G",c:"팀별 평균 제동 중 최고"},
@@ -121,7 +121,7 @@ function cornerTable(cs,sel,pick){
   const b=el("tbody");
   cs.forEach(c=>b.append(el("tr",{"data-i":c.corner,class:c.corner===sel?"sel-row":"",tabindex:0,onclick:()=>pick(c.corner),onkeydown:e=>{if(e.key==="Enter")pick(c.corner)}},
     el("td",{},c.corner),el("td",{},el("span",{class:"pill p-neu"},c.cls)),el("td",{class:"r"},fmt(c.vmin)),el("td",{class:"r"},c.glat!=null?fmt(c.glat,1):dash()),el("td",{class:"r"},c.overtakes??dash()))));
-  t.append(b);
+  t.append(b);sortable(t);
   return el("section",{class:"card",style:"padding:12px 12px 4px"},el("div",{class:"scroll",style:"max-height:430px"},t));
 }
 function tyreCard(c){
@@ -154,6 +154,7 @@ function poleHistory(rows,season){
   svg.append(s("line",{class:"axis",x1:p.l,x2:W-p.r,y1:H-p.b,y2:H-p.b}));
   for(let y=2018;y<=2026;y+=2)svg.append(s("text",{x:X(y),y:H-8,"text-anchor":"middle"},y));
   svg.append(s("polyline",{points:rows.map(r=>`${X(r.season)},${Y(r.pole)}`).join(" "),fill:"none",stroke:"#f2f2f3","stroke-width":2}));
+  rows.forEach(r=>{if(r.pred_pole&&!r.forecast)svg.append(s("circle",{cx:X(r.season),cy:Y(r.pred_pole),r:5,fill:"none",stroke:"#d9a441","stroke-width":1.5,"data-tip":`<b>${r.season}</b> 모델 예상 ${r.pred_txt}<br><span style="color:var(--muted)">실제는 ${sgn(r.pred_err,3)}초 (추정, 측정 아님)</span>`}))});
   rows.forEach(r=>svg.append(s("circle",{cx:X(r.season),cy:Y(r.pole),r:r.season===season?6:4,fill:r.season===season?"#4a8ad6":"#f2f2f3",stroke:"#131217","stroke-width":2,"data-tip":`<b>${r.season}</b> ${r.pole_txt}<br>${r.pole_driver} · ${r.pole_team}`+(r.wet_race?"":"")})));
-  return el("section",{class:"card"},el("div",{class:"cardhead"},el("div",{},el("h2",{},"같은 서킷의 해마다 폴 타임"),el("p",{class:"cap"},"혼합 조건(비 등)으로 섞인 예선은 뺐습니다. 파란 점이 지금 보는 시즌입니다."))),svg);
+  return el("section",{class:"card"},el("div",{class:"cardhead"},el("div",{},el("h2",{},"같은 서킷의 해마다 폴 타임"),el("p",{class:"cap"},"혼합 조건(비 등)으로 섞인 예선은 뺐습니다. 파란 점이 지금 보는 시즌이고, 노란 빈 원은 작년 기록으로 미리 계산한 모델 예상입니다."),el("span",{class:"badge"},"예상은 추정"))),svg,el("p",{class:"note"},"예상 폴 = 작년 폴 × 같은 시즌 다른 서킷들의 올해/작년 비율 중앙값. 자세한 방법은 ‘계산 방법’ 화면에 있습니다."));
 }

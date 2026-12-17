@@ -1,4 +1,5 @@
-import {data,el,fmt,dash,header,kpis} from "../core.js";
+import {data,el,fmt,dash,header,kpis,sortable} from "../core.js";
+import {go} from "../app.js";
 const ST={"유지":["p-neu"],"복귀":["p-pos"],"제외":["p-neg"]};
 export default async function(q){
   const [cal,circuits]=await Promise.all([data("calendar27"),data("circuits")]);
@@ -13,12 +14,13 @@ export default async function(q){
   const t=el("table",{},el("thead",{},el("tr",{},["라운드","날짜","그랑프리","상태","스프린트","마지막 폴 기록"].map((h,i)=>el("th",{class:i===0||i===5?"r":""},h)))));
   const b=el("tbody");
   cal.forEach(r=>{const l=last[r.circuit],st=ST[r.status]||["p-neu"];
-    b.append(el("tr",{},el("td",{class:"r"},r.status==="제외"?dash():r.round),el("td",{},r.date||dash()),
+    const open=l?()=>go("circuit",{season:l.season,c:r.circuit}):null;
+    b.append(el("tr",{class:open?"link":"",tabindex:open?0:null,title:open?"이 서킷의 최근 기록 화면으로 이동":null,onclick:open,onkeydown:open?e=>{if(e.key==="Enter")open()}:null},el("td",{class:"r"},r.status==="제외"?dash():r.round),el("td",{},r.date||dash()),
       el("td",{},r.gp,el("span",{class:"lbl"}," "+r.circuit)),el("td",{},el("span",{class:"pill "+st[0]},r.status)),el("td",{},r.sprint?"스프린트":dash()),
       el("td",{class:"r"},l?`${l.pole_txt} (${l.season})`:dash())))});
-  t.append(b);
+  t.append(b);sortable(t);
   left.append(el("section",{class:"card",style:"padding:12px 12px 4px"},el("div",{style:"overflow-x:auto"},t)));
-  left.append(el("p",{class:"note"},"‘마지막 폴 기록’은 이 서킷에서 가장 최근에 기록된 예선 1위 랩타임입니다. 시즌마다 규정과 서킷 상태가 달라 단순 비교는 어렵습니다."));
+  left.append(el("p",{class:"note"},"‘마지막 폴 기록’은 이 서킷에서 가장 최근에 기록된 예선 1위 랩타임입니다. 행을 누르면 그 서킷의 지도 화면으로 이동하고, 머리글을 누르면 정렬됩니다. 시즌마다 규정과 서킷 상태가 달라 단순 비교는 어렵습니다."));
   right.append(el("h3",{class:"railh"},"2026년과 달라진 점"));
   const notes=cal.filter(r=>r.status!=="유지"||r.note);
   const card=el("section",{class:"card"},el("div",{class:"bars",style:"gap:14px"},notes.map(r=>el("div",{},

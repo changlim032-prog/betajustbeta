@@ -13,6 +13,19 @@ body{word-break:keep-all;overflow-wrap:break-word;min-height:100vh;font-variant-
 button,select,input{font:inherit;color:inherit}
 a{color:inherit}
 :focus-visible{outline:1px solid var(--accent);outline-offset:3px}
+main:focus{outline:none}
+.skel{display:flex;flex-direction:column;gap:14px;padding-top:4px}
+.skel i{display:block;height:16px;background:var(--raised);border-radius:4px;animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.45}}
+th[aria-sort]{color:var(--text)}
+th[aria-sort="ascending"]::after{content:" ▲";font-size:9px}th[aria-sort="descending"]::after{content:" ▼";font-size:9px}
+tbody tr.link{cursor:pointer}tbody tr.link:hover td{background:#19191c}
+.badge{display:inline-block;margin-left:8px;padding:0 7px;border-radius:999px;background:var(--pill-warning-bg);color:var(--warning);font-size:11px;font-weight:500;vertical-align:1px}
+.method{align-items:start}
+.method h2{font-size:16px;font-weight:600;margin-top:10px}
+.method p,.method dd{color:var(--soft);line-height:1.7}
+.method dt{color:var(--text);font-weight:600;margin-top:8px}.method dd{color:var(--soft);margin:2px 0 0}
+.skel{min-height:40vh}
 .skip{position:absolute;left:-999px}.skip:focus{left:70px;top:8px;background:var(--raised);padding:6px 10px;z-index:9}
 
 /* shell: icon rail */

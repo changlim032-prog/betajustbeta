@@ -26,17 +26,21 @@ export const dash=()=>el("span",{class:"dash"},"–");
 export const noNull=v=>v==null?dash():v;
 export function dateKo(d){if(!d)return"";const[y,m,dd]=d.split("-");return`${y}년 ${+m}월 ${+dd}일`}
 
-/* tooltip: any element with data-tip */
+/* tooltip: any element with data-tip. 마우스는 올리면, 터치는 눌러서 고정(바깥을 누르면 닫힘) */
 const tip=()=>document.getElementById("tip");
-document.addEventListener("pointermove",e=>{
+function showTip(e){
   const t=e.target.closest&&e.target.closest("[data-tip]");const b=tip();
   if(!t){b.style.display="none";return}
   b.innerHTML=t.getAttribute("data-tip");b.style.display="block";
   const w=b.offsetWidth,h=b.offsetHeight;let x=e.clientX+14,y=e.clientY+14;
   if(x+w>innerWidth-8)x=e.clientX-w-14;if(y+h>innerHeight-8)y=e.clientY-h-14;
-  b.style.left=x+"px";b.style.top=y+"px";
-});
-document.addEventListener("pointerleave",()=>tip().style.display="none",true);
+  b.style.left=Math.max(8,x)+"px";b.style.top=Math.max(8,y)+"px";
+}
+document.addEventListener("pointermove",e=>{if(e.pointerType==="mouse")showTip(e)});
+document.addEventListener("pointerdown",e=>{if(e.pointerType!=="mouse")showTip(e)});
+document.addEventListener("pointerleave",e=>{if(!e.pointerType||e.pointerType==="mouse")tip().style.display="none"},true);
+addEventListener("hashchange",()=>tip().style.display="none");
+document.addEventListener("keydown",e=>{if(e.key==="Escape")tip().style.display="none"});
 
 /* UI pieces */
 export function tabs(items,current,onPick,label){
@@ -44,6 +48,11 @@ export function tabs(items,current,onPick,label){
   for(const[v,t]of items){
     w.append(el("button",{class:"tab",role:"tab","aria-selected":String(v==current),onclick:()=>onPick(v)},t));
   }
+  w.addEventListener("keydown",e=>{
+    if(e.key!=="ArrowRight"&&e.key!=="ArrowLeft")return;
+    const b=[...w.querySelectorAll(".tab")],i=b.indexOf(document.activeElement);if(i<0)return;
+    b[(i+(e.key==="ArrowRight"?1:b.length-1))%b.length].focus();e.preventDefault();
+  });
   return w;
 }
 export function select(items,current,onPick,label){
@@ -107,13 +116,35 @@ export function lineChart(series,{W=720,H=300,xlab="",ylab="",xfmt=v=>v,yfmt=v=>
   /* hover crosshair */
   const ch=s("line",{y1:p.t,y2:H-p.b,stroke:"#6a6c72","stroke-width":1,opacity:0});svg.append(ch);
   const hit=s("rect",{x:p.l,y:p.t,width:W-p.l-p.r,height:H-p.t-p.b,fill:"transparent"});svg.append(hit);
-  hit.addEventListener("pointermove",ev=>{
+  const upd=ev=>{
     const r=svg.getBoundingClientRect(),vx=(ev.clientX-r.left)/r.width*W,xv=x0+(vx-p.l)/(W-p.l-p.r)*(x1-x0);
     ch.setAttribute("x1",vx);ch.setAttribute("x2",vx);ch.setAttribute("opacity",1);
     const lines=series.map(se=>{let b=null;for(const q of se.pts)if(!b||Math.abs(q[0]-xv)<Math.abs(b[0]-xv))b=q;return b&&Math.abs(b[0]-xv)<=(x1-x0)/10?`<span style="color:${se.color}">●</span> ${se.name} ${yfmt(b[1])}`:null}).filter(Boolean);
     const near=series[0].pts.reduce((a,q)=>!a||Math.abs(q[0]-xv)<Math.abs(a[0]-xv)?q:a,null);
     hit.setAttribute("data-tip",`<b>${xfmt(near[0])}</b>${xlab?" "+xlab.replace(/\(.*\)/,""):""}<br>${lines.join("<br>")}`);
-  });
+  };
+  hit.addEventListener("pointermove",upd);hit.addEventListener("pointerdown",upd);
   hit.addEventListener("pointerleave",()=>ch.setAttribute("opacity",0));
   return svg;
+}
+
+/* 표 머리글을 누르면 정렬. 숫자는 숫자로, 글자는 가나다순으로 비교합니다 */
+export function sortable(table){
+  const body=table.tBodies[0];if(!body)return table;
+  const num=s=>{const v=parseFloat(s.replace(/[−–]/g,"-").replace(/[^0-9.\-]/g,""));return Number.isNaN(v)?null:v};
+  [...table.tHead.rows[0].cells].forEach((th,ci)=>{
+    th.setAttribute("tabindex","0");th.setAttribute("role","columnheader");th.style.cursor="pointer";
+    const go=()=>{
+      const dir=th.getAttribute("aria-sort")==="ascending"?-1:1;
+      table.querySelectorAll("th").forEach(h=>h.removeAttribute("aria-sort"));
+      th.setAttribute("aria-sort",dir===1?"ascending":"descending");
+      const rows=[...body.rows].map(r=>({r,s:r.cells[ci].textContent.trim()}));
+      rows.sort((a,b)=>{const x=num(a.s),y=num(b.s);
+        if(x!=null&&y!=null)return(x-y)*dir;if(x!=null)return-1;if(y!=null)return 1;
+        return a.s.localeCompare(b.s,"ko")*dir});
+      rows.forEach(o=>body.append(o.r));
+    };
+    th.addEventListener("click",go);th.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();go()}});
+  });
+  return table;
 }
