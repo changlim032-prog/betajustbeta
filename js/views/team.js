@@ -3,7 +3,7 @@ import {go} from "../app.js";
 const SEASONS=[2018,2019,2020,2021,2022,2023,2024,2025,2026];
 const M={
   gap_pct:{n:"예선 격차",d:"가장 빠른 팀과 예선 최고 랩타임이 얼마나 차이 나는가(%). 0이면 가장 빠른 팀입니다.",kind:"bar",u:"%",dec:2},
-  st_top10:{n:"직선 속도(상위 3)",d:"예선에서 기록한 직선 끝 속도(스피드 트랩) 중 팀별 상위 3개의 평균입니다. 슬립스트림(앞차를 따라가 공기저항이 줄어드는 효과)이 낀 기록의 영향을 줄이려고 가장 높은 기록들만 평균했습니다. 막대는 전체 팀 평균과의 차이이고, 오른쪽 숫자가 실제 속도입니다.",kind:"div",u:"km/h",dec:1},
+  st_rel:{n:"직선 속도",d:"직선 끝 속도(스피드 트랩)가 그 서킷 전체 팀의 중앙값보다 얼마나 빠른가(km/h).",kind:"div",u:"km/h",dec:1},
   high:{n:"고속 코너",d:"고속 코너 통과 속도가 중앙값보다 얼마나 빠른가(km/h). 다운포스(차를 땅에 누르는 힘)가 큰 차가 유리합니다.",kind:"div",u:"km/h",dec:1},
   low:{n:"저속 코너",d:"저속 코너 통과 속도가 중앙값보다 얼마나 빠른가(km/h). 타이어 접지와 가속이 좋은 차가 유리합니다.",kind:"div",u:"km/h",dec:1},
   pu_kw:{n:"가속(엔진)",d:"200~290km/h 구간 풀 스로틀 가속이 중앙값보다 얼마나 좋은가를 힘(kW)으로 환산한 추정값입니다.",kind:"div",u:"kW",dec:1},
@@ -11,20 +11,10 @@ const M={
   traction_g:{n:"가속 G",d:"코너를 나올 때 낼 수 있는 가속(트랙션)의 평균(G).",kind:"bar",u:"G",dec:2}
 };
 export default async function(q){
-  const [rows,tev]=await Promise.all([data("teams"),data("team_events")]);
+  const rows=await data("teams");
   const season=+q.get("season")||2026, m=M[q.get("m")]?q.get("m"):"gap_pct";
   const list=rows.filter(r=>r.season===season).sort((a,b)=>(a.overall_rank||99)-(b.overall_rank||99));
   const meta=M[m];
-  if(m==="st_top10"){
-    const avg={};
-    for(const r of list){
-      const v=tev.filter(e=>e.season===season&&e.team===r.team&&e.st!=null).map(e=>e.st).sort((a,b)=>b-a).slice(0,3);
-      r.top10n=v.length;r.top10=v.length?v.reduce((a,b)=>a+b,0)/v.length:null;
-    }
-    const vals=list.map(r=>r.top10).filter(v=>v!=null),mean=vals.reduce((a,b)=>a+b,0)/(vals.length||1);
-    list.forEach(r=>{r.st_top10=r.top10==null?null:r.top10-mean;r.top10lab=r.top10==null?null:fmt(r.top10,1)+" km/h"});
-    meta.mean=mean;
-  }
   const sorted=[...list].sort((a,b)=>meta.kind==="bar"&&m==="gap_pct"?(a[m]??99)-(b[m]??99):(b[m]??-99)-(a[m]??-99));
   const first=list[0],second=list[1];
   const root=el("div",{});
@@ -33,7 +23,7 @@ export default async function(q){
   root.append(el("div",{class:"scope"},tabs(SEASONS.map(y=>[y,y+"년"]),season,y=>go("team",{season:y,m}),"시즌")));
   root.append(el("div",{class:"scope",style:"margin-top:-8px"},tabs(Object.entries(M).map(([k,v])=>[k,v.n]),m,k=>go("team",{season,m:k}),"비교 항목")));
   const grid=el("div",{class:"grid"}),left=el("div",{class:"col"}),right=el("div",{class:"col"});grid.append(left,right);root.append(grid);
-  const rowsB=sorted.map(r=>({n:team_short(r.team),c:r.colour,v:r[m],lab:m==="st_top10"?r.top10lab:null,tip:m==="st_top10"?`<b>${team_short(r.team)}</b><br>상위 ${r.top10n}개 평균 ${r.top10lab||"–"}<br><span style="color:var(--muted)">전체 팀 평균 ${fmt(meta.mean,1)}km/h 대비 ${sgn(r[m],1)}</span>`:`<b>${team_short(r.team)}</b><br>${meta.n} ${r[m]==null?"–":sgn(r[m],meta.dec)+meta.u}<br><span style="color:var(--muted)">${r.events}개 서킷 평균</span>`}));
+  const rowsB=sorted.map(r=>({n:team_short(r.team),c:r.colour,v:r[m],tip:`<b>${team_short(r.team)}</b><br>${meta.n} ${r[m]==null?"–":sgn(r[m],meta.dec)+meta.u}<br><span style="color:var(--muted)">${r.events}개 서킷 평균</span>`}));
   const card=el("section",{class:"card"},el("div",{class:"cardhead"},el("div",{},el("h2",{},meta.n),el("p",{class:"cap"},meta.d))));
   card.append(meta.kind==="div"?divList(rowsB,{fmtv:v=>sgn(v,meta.dec),unit:" "+meta.u}):barList(rowsB,{fmtv:v=>fmt(v,meta.dec),unit:" "+meta.u}));
   left.append(card);
